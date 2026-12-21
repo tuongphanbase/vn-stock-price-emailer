@@ -591,6 +591,9 @@ def fetch_tradingview_indices():
         "HOSE:VNINDEX": "VN-Index",
         "HNX:HNXINDEX": "HNX-Index",
         "UPCOM:UPCOMINDEX": "UPCOM-Index",
+        # TradingView lists the UPCOM index under the HNX exchange (HNX runs
+        # the UPCOM market); the UPCOM: form above never returned a value.
+        "HNX:UPCOMINDEX": "UPCOM-Index",
     }
     result = {}
     try:
