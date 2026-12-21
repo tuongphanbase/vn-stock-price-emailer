@@ -103,3 +103,7 @@ python vn_stock_price_emailer.py test-sources   # diagnostic: test every source 
 
 `generate` and `send` are split so you can inspect the body before
 sending, and so a failed send doesn't lose the fetched data.
+
+## Saved source pages
+
+`tests/fixtures/sources/` holds saved copies of the real pages the bot reads, and `tests/test_source_samples.py` checks the bot still reads them, offline, on every push. The **Check sources** workflow fetches fresh copies every day (no email, no secrets) and turns red when a site changes its layout, before the bot sends a wrong or empty email. Run it by hand with **save** ticked to replace the saved copies; `python tools/capture_sources.py` does the same locally.
