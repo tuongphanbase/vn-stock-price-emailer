@@ -98,14 +98,13 @@ import os
 import sys
 import csv
 import json
-import smtplib
 import uuid
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 
 import requests
+
+import botkit
 
 # --- Config -------------------------------------------------------------
 
@@ -410,8 +409,6 @@ GMAIL_ADDRESS = _env("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = _env("GMAIL_APP_PASSWORD")
 STOCK_RECIPIENT = _env("STOCK_RECIPIENT")
 
-SMTP_SERVER = "smtp.gmail.com"
-SMTP_PORT = 587
 
 HEADERS = {
     # Both of these hosts block the bare default "python-requests/x.y"
@@ -1387,21 +1384,10 @@ def format_email_html(prices, indices, used_source, previous_prices):
 
 
 def send_email(text_body, html_body=None):
-    if html_body:
-        msg = MIMEMultipart("alternative")
-        msg.attach(MIMEText(text_body, "plain", "utf-8"))
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
-    else:
-        msg = MIMEText(text_body, "plain", "utf-8")
-
-    msg["Subject"] = f"Bảng giá cổ phiếu Việt Nam - {now_vn().strftime('%Y-%m-%d %H:%M')}"
-    msg["From"] = GMAIL_ADDRESS
-    msg["To"] = STOCK_RECIPIENT
-
-    with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
-        server.starttls()
-        server.login(GMAIL_ADDRESS, GMAIL_APP_PASSWORD)
-        server.sendmail(GMAIL_ADDRESS, [STOCK_RECIPIENT], msg.as_string())
+    subject = f"Bảng giá cổ phiếu Việt Nam - {now_vn().strftime('%Y-%m-%d %H:%M')}"
+    msg = botkit.build_email(subject, GMAIL_ADDRESS, STOCK_RECIPIENT, text_body, html_body or None,
+                             charset="utf-8")
+    botkit.send_email(msg, GMAIL_ADDRESS, GMAIL_APP_PASSWORD, [STOCK_RECIPIENT])
 
 
 # --- Commands -----------------------------------------------------------------
