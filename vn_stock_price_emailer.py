@@ -1407,6 +1407,16 @@ def send_email(text_body, html_body=None):
 # --- Commands -----------------------------------------------------------------
 
 
+def report_status(level, message):
+    """
+    Leave a note for the emailer dashboard: a GitHub Actions annotation
+    titled "bot-status". Use "error" when the run got no prices and sent
+    nothing, "warning" when some tickers or indices were missing.
+    """
+    text = " ".join(str(message).split()).replace("%", "%25")
+    print(f"::{level} title=bot-status::{text}", flush=True)
+
+
 def cmd_generate():
     resolve_watchlist()
     print(f"Watchlist resolved: {len(WATCHLIST)} tickers")
@@ -1415,9 +1425,16 @@ def cmd_generate():
 
     if not prices:
         print("No prices fetched from any source, aborting this run.")
+        report_status("error", f"Không lấy được giá mã nào trong {len(WATCHLIST)} mã, không gửi email.")
         open(EMAIL_BODY_FILE, "w").close()
         open(EMAIL_HTML_FILE, "w").close()
         return
+
+    missing = [t for t in WATCHLIST if t not in prices]
+    # A few gaps are normal (suspended or newly listed tickers); only flag a real outage.
+    if missing and len(missing) * 5 >= len(WATCHLIST):
+        shown = ", ".join(missing[:10]) + (f" và {len(missing) - 10} mã khác" if len(missing) > 10 else "")
+        report_status("warning", f"Thiếu giá {len(missing)}/{len(WATCHLIST)} mã: {shown}.")
 
     previous_prices = load_previous_prices()
 
@@ -1432,6 +1449,9 @@ def cmd_generate():
     except Exception as e:
         print(f"Index fetch failed ({e}), continuing without it.")
         indices = {}
+    missing_indices = [label for _code, label in INDICES if label not in indices]
+    if missing_indices:
+        report_status("warning", f"Thiếu chỉ số: {', '.join(missing_indices)}.")
 
     body = format_email_body(prices, indices, used_source, previous_prices)
     html = format_email_html(prices, indices, used_source, previous_prices)
