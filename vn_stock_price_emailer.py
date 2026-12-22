@@ -50,7 +50,9 @@ Forbidden) despite being correctly implemented against real, working
 endpoints. They were removed rather than kept as permanently-inert code;
 a proxy with residential/ISP IPs (not datacenter) would very likely be
 needed for a domestic VN source to work from a cloud CI runner - worth
-revisiting if that's ever set up.
+revisiting if that's ever set up. (Dec 2026: VNDirect's newer host,
+api-finfo.vndirect.com.vn, does answer from GitHub Actions, and is now used
+for the index rows only - see fetch_vndirect_indices.)
 
 Neither Yahoo Finance nor TradingView are documented/versioned APIs -
 they're public JSON endpoints, the same category of caveat the
@@ -614,6 +616,44 @@ def fetch_tradingview_indices():
     return result
 
 
+# --- Index source: VNDirect ----------------------------------------------------
+
+# TradingView's scanner has no data for the UPCOM index (its symbol search
+# lists it as HNX:301, which the scanner answers with nothing), so the UPCOM
+# row was always empty. VNDirect's newer API host answers from GitHub
+# Actions (checked 22 Dec 2026; the older finfo-api host still times out)
+# with the daily close for the three exchange indices.
+VNDIRECT_MARKET_PRICES_URL = "https://api-finfo.vndirect.com.vn/v4/vnmarket_prices"
+VNDIRECT_INDEX_CODES = {"VNINDEX": "VN-Index", "HNX": "HNX-Index", "UPCOM": "UPCOM-Index"}
+
+
+def fetch_vndirect_indices():
+    """Returns {label: {"close", "prev_close"}} from VNDirect's latest row
+    for each index. prev_close is close minus that day's change."""
+    result = {}
+    for code, label in VNDIRECT_INDEX_CODES.items():
+        try:
+            resp = requests.get(
+                VNDIRECT_MARKET_PRICES_URL,
+                headers=HEADERS,
+                params={"sort": "date", "size": 1, "q": f"code:{code}"},
+                timeout=REQUEST_TIMEOUT,
+            )
+            resp.raise_for_status()
+            rows = resp.json().get("data") or []
+        except Exception as e:
+            print(f"VNDirect index fetch failed for {code}: {e}")
+            continue
+        if not rows or rows[0].get("close") is None:
+            continue
+        row = rows[0]
+        close = float(row["close"])
+        change = row.get("change")
+        prev_close = close - float(change) if change is not None else None
+        result[label] = {"close": close, "prev_close": prev_close if prev_close and prev_close > 0 else None}
+    return result
+
+
 # --- Source 3: MSN Finance -----------------------------------------------------
 
 
@@ -801,6 +841,7 @@ STOCK_SOURCES = [
 INDEX_SOURCES = [
     ("TradingView", fetch_tradingview_indices),
     ("Yahoo Finance", fetch_yahoo_indices),
+    ("VNDirect", fetch_vndirect_indices),
 ]
 
 

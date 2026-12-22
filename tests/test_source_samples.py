@@ -23,6 +23,7 @@ CHECKS = {
     "TradingView indices": lambda m: m.fetch_tradingview_indices(),
     "Yahoo Finance (fallback)": lambda m: (m.fetch_yahoo_stock_prices(TICKERS[:3]), m.fetch_yahoo_indices()),
     "MSN Finance (fallback)": lambda m: m.fetch_msn_stock_prices(TICKERS[:3]),
+    "VNDirect indices": lambda m: m.fetch_vndirect_indices(),
 }
 
 
@@ -74,6 +75,12 @@ class SavedSources(source_samples.SampleTestCase):
             self.assert_prices(prices, TICKERS[:3], 1)
         if indices:
             self.assert_index(indices["VN-Index"], 500, 5_000)
+
+    def test_vndirect_indices(self):
+        indices = self.run_check("VNDirect indices")
+        self.fallback_or_skip(indices, "VNDirect")
+        self.assertIn("UPCOM-Index", indices)
+        self.assert_index(indices["UPCOM-Index"], 30, 1_000)
 
     def test_msn(self):
         prices = self.run_check("MSN Finance (fallback)")
