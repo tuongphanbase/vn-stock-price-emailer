@@ -1,0 +1,152 @@
+{
+ "captured_at": "2026-12-22T07:55:39Z",
+ "checks": {
+  "MSN Finance (fallback)": {
+   "error": null,
+   "requests": [
+    "GET https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=VCB&market=en-us&count=1",
+    "GET https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=FPT&market=en-us&count=1",
+    "GET https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=VNM&market=en-us&count=1",
+    "GET https://assets.msn.com/service/Finance/Quotes?apikey=0QfOX3Vn51YCzitbLaRkTTBadtWpgTN8NZLW0C1SEM&activityId=66d3203f-af9b-45b7-9759-9dd8cae1520c&ocid=finance-utils-peregrine&cm=en-us&it=web&scn=ANON&ids=aqjysm%2Caqji2w&wrapodata=false"
+   ],
+   "seconds": 0.3,
+   "status": "answered"
+  },
+  "TradingView indices": {
+   "error": null,
+   "requests": [
+    "POST https://scanner.tradingview.com/vietnam/scan {\"columns\": [\"close\", \"change\"], \"symbols\": {\"query\": {\"types\": []}, \"tickers\": [\"HOSE:VNINDEX\", \"HNX:HNXINDEX\", \"UPCOM:UPCOMINDEX\", \"HNX:UPCOMINDEX\"]}}"
+   ],
+   "seconds": 0.1,
+   "status": "answered"
+  },
+  "TradingView stock prices": {
+   "error": null,
+   "requests": [
+    "POST https://scanner.tradingview.com/vietnam/scan {\"columns\": [\"close\", \"change\", \"volume\"], \"symbols\": {\"query\": {\"types\": []}, \"tickers\": [\"HOSE:VCB\", \"HOSE:FPT\", \"HOSE:VNM\", \"HOSE:HPG\", \"HNX:SHS\", \"HNX:PVS\", \"UPCOM:ACV\"]}}"
+   ],
+   "seconds": 0.1,
+   "status": "answered"
+  },
+  "TradingView top stocks by market cap": {
+   "error": null,
+   "requests": [
+    "POST https://scanner.tradingview.com/vietnam/scan {\"columns\": [\"name\"], \"markets\": [\"vietnam\"], \"range\": [0, 50], \"sort\": {\"sortBy\": \"market_cap_basic\", \"sortOrder\": \"desc\"}, \"symbols\": {\"query\": {\"types\": [\"stock\"]}, \"tickers\": []}}"
+   ],
+   "seconds": 0.1,
+   "status": "answered"
+  },
+  "Yahoo Finance (fallback)": {
+   "error": null,
+   "requests": [
+    "GET https://query1.finance.yahoo.com/v8/finance/chart/VCB.VN?range=10d&interval=1d",
+    "GET https://query1.finance.yahoo.com/v8/finance/chart/FPT.VN?range=10d&interval=1d",
+    "GET https://query1.finance.yahoo.com/v8/finance/chart/VNM.VN?range=10d&interval=1d",
+    "GET https://query1.finance.yahoo.com/v8/finance/chart/%5EVNINDEX.VN?range=10d&interval=1d"
+   ],
+   "seconds": 0.4,
+   "status": "answered"
+  }
+ },
+ "responses": {
+  "GET https://assets.msn.com/service/Finance/Quotes?apikey=0QfOX3Vn51YCzitbLaRkTTBadtWpgTN8NZLW0C1SEM&activityId=66d3203f-af9b-45b7-9759-9dd8cae1520c&ocid=finance-utils-peregrine&cm=en-us&it=web&scn=ANON&ids=aqjysm%2Caqji2w&wrapodata=false": {
+   "encoding": "utf-8",
+   "file": "011-assets-msn-com-service-Finance-Quotes.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://assets.msn.com/service/Finance/Quotes?apikey=0QfOX3Vn51YCzitbLaRkTTBadtWpgTN8NZLW0C1SEM&activityId=66d3203f-af9b-45b7-9759-9dd8cae1520c&ocid=finance-utils-peregrine&cm=en-us&it=web&scn=ANON&ids=aqjysm%2Caqji2w&wrapodata=false"
+  },
+  "GET https://query1.finance.yahoo.com/v8/finance/chart/%5EVNINDEX.VN?range=10d&interval=1d": {
+   "encoding": "utf-8",
+   "file": "007-query1-finance-yahoo-com-v8-finance-chart-5EVNINDEX-VN.json.gz",
+   "headers": {
+    "content-type": "application/json;charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/%5EVNINDEX.VN?range=10d&interval=1d"
+  },
+  "GET https://query1.finance.yahoo.com/v8/finance/chart/FPT.VN?range=10d&interval=1d": {
+   "encoding": "utf-8",
+   "file": "005-query1-finance-yahoo-com-v8-finance-chart-FPT-VN.json.gz",
+   "headers": {
+    "content-type": "application/json;charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/FPT.VN?range=10d&interval=1d"
+  },
+  "GET https://query1.finance.yahoo.com/v8/finance/chart/VCB.VN?range=10d&interval=1d": {
+   "encoding": "utf-8",
+   "file": "004-query1-finance-yahoo-com-v8-finance-chart-VCB-VN.json.gz",
+   "headers": {
+    "content-type": "application/json;charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/VCB.VN?range=10d&interval=1d"
+  },
+  "GET https://query1.finance.yahoo.com/v8/finance/chart/VNM.VN?range=10d&interval=1d": {
+   "encoding": "utf-8",
+   "file": "006-query1-finance-yahoo-com-v8-finance-chart-VNM-VN.json.gz",
+   "headers": {
+    "content-type": "application/json;charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://query1.finance.yahoo.com/v8/finance/chart/VNM.VN?range=10d&interval=1d"
+  },
+  "GET https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=FPT&market=en-us&count=1": {
+   "encoding": "utf-8",
+   "file": "009-services-bingapis-com-contentservices-finance-csautosuggest-.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=FPT&market=en-us&count=1"
+  },
+  "GET https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=VCB&market=en-us&count=1": {
+   "encoding": "utf-8",
+   "file": "008-services-bingapis-com-contentservices-finance-csautosuggest-.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=VCB&market=en-us&count=1"
+  },
+  "GET https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=VNM&market=en-us&count=1": {
+   "encoding": "utf-8",
+   "file": "010-services-bingapis-com-contentservices-finance-csautosuggest-.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://services.bingapis.com/contentservices-finance.csautosuggest/api/v1/Query?query=VNM&market=en-us&count=1"
+  },
+  "POST https://scanner.tradingview.com/vietnam/scan {\"columns\": [\"close\", \"change\", \"volume\"], \"symbols\": {\"query\": {\"types\": []}, \"tickers\": [\"HOSE:VCB\", \"HOSE:FPT\", \"HOSE:VNM\", \"HOSE:HPG\", \"HNX:SHS\", \"HNX:PVS\", \"UPCOM:ACV\"]}}": {
+   "encoding": "utf-8",
+   "file": "002-scanner-tradingview-com-vietnam-scan.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://scanner.tradingview.com/vietnam/scan"
+  },
+  "POST https://scanner.tradingview.com/vietnam/scan {\"columns\": [\"close\", \"change\"], \"symbols\": {\"query\": {\"types\": []}, \"tickers\": [\"HOSE:VNINDEX\", \"HNX:HNXINDEX\", \"UPCOM:UPCOMINDEX\", \"HNX:UPCOMINDEX\"]}}": {
+   "encoding": "utf-8",
+   "file": "003-scanner-tradingview-com-vietnam-scan.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://scanner.tradingview.com/vietnam/scan"
+  },
+  "POST https://scanner.tradingview.com/vietnam/scan {\"columns\": [\"name\"], \"markets\": [\"vietnam\"], \"range\": [0, 50], \"sort\": {\"sortBy\": \"market_cap_basic\", \"sortOrder\": \"desc\"}, \"symbols\": {\"query\": {\"types\": [\"stock\"]}, \"tickers\": []}}": {
+   "encoding": "utf-8",
+   "file": "001-scanner-tradingview-com-vietnam-scan.json.gz",
+   "headers": {
+    "content-type": "application/json; charset=utf-8"
+   },
+   "status": 200,
+   "url": "https://scanner.tradingview.com/vietnam/scan"
+  }
+ }
+}
