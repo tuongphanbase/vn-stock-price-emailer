@@ -12,7 +12,7 @@ for body in [
     {"filter": [{"left": "name", "operation": "match", "right": "UPCOM"}],
      "columns": ["name", "description", "type", "close", "change"], "range": [0, 50]},
     {"symbols": {"tickers": ["HNX:UPCOMINDEX", "UPCOM:UPCOMINDEX", "HNX:UPINDEX", "UPCOM:UPINDEX",
-                             "HNX:UPCOM", "HOSE:UPCOMINDEX", "HNX:HNXUPCOMINDEX"], "query": {"types": []}},
+                             "HNX:UPCOM", "HOSE:UPCOMINDEX", "HNX:HNXUPCOMINDEX", "HNX:301", "HNX:HNXINDEX"], "query": {"types": []}},
      "columns": ["name", "description", "close", "change"]},
 ]:
     try:
@@ -20,7 +20,13 @@ for body in [
         print(f"\n{json.dumps(body)[:120]}\n  {r.status_code} {r.text[:3000]}")
     except Exception as e:
         print("ERROR", e)
-for q in ["UPCOM", "UPCOMINDEX", "UPINDEX"]:
+for u in ["https://scanner.tradingview.com/global/scan", "https://scanner.tradingview.com/scan"]:
+    try:
+        r = requests.post(u, headers=H, json={"symbols": {"tickers": ["HNX:301"], "query": {"types": []}}, "columns": ["name", "description", "close", "change"]}, timeout=30)
+        print(f"\n{u} HNX:301: {r.status_code} {r.text[:500]}")
+    except Exception as e:
+        print("ERROR", e)
+for q in ["UPCOM"]:
     try:
         r = requests.get("https://symbol-search.tradingview.com/symbol_search/v3/",
                          params={"text": q, "country": "VN", "lang": "en", "search_type": "index"},
