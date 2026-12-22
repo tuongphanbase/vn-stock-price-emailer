@@ -664,6 +664,14 @@ def _msn_resolve_instrument_id(ticker):
             print(f"MSN autosuggest unparseable inner JSON for {ticker}: {e}")
         return None
     resolved_symbol = stock.get("RT00S")
+    # The same symbol can belong to a listing abroad: MSN's top hit for VNM
+    # is the US-listed VanEck Vietnam ETF, priced in dollars. Keep only
+    # Vietnamese listings.
+    country = stock.get("RT0EC")
+    if country and country.upper() != "VN":
+        if DEBUG_EMPTY_RESPONSES:
+            print(f"MSN autosuggest resolved {ticker} to a listing in {country}, skipping")
+        return None
     if resolved_symbol and resolved_symbol.upper() != ticker.upper():
         if DEBUG_EMPTY_RESPONSES:
             print(f"MSN autosuggest resolved {ticker} to a different symbol ({resolved_symbol}), skipping")
@@ -725,6 +733,8 @@ def _msn_fetch_quotes(instrument_ids):
     resp.raise_for_status()
     data = resp.json()
     rows = data if isinstance(data, list) else []
+    # MSN now wraps each quote in its own one-item list ([[{...}], [{...}]]).
+    rows = [q for row in rows for q in (row if isinstance(row, list) else [row]) if isinstance(q, dict)]
     if not rows and DEBUG_EMPTY_RESPONSES:
         print(f"MSN quotes empty response: {json.dumps(data)[:200]}")
     return rows
