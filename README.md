@@ -31,6 +31,13 @@ independent free sources and degrades gracefully if one is down.
 - Highlights top gainers/losers across the whole watchlist
 - Tracks history to `price_history.csv` and emails a 7-day trend once a
   week (first run after midnight Monday, Vietnam time)
+- Draws a history chart in every email: the 3 stocks that rose and the 3 that
+  fell the most over the last 30 days, plus the market indices (recorded in
+  `index_history.csv` from the first run with this feature, so they appear
+  after 2 days, with 2 rising and 2 falling stocks). Stocks with a jump of more than 16% between two rows are left
+  out: that is a split or an adjusted price, not a move. The chart is an inline
+  PNG from `botchart.py` (shared with the other bots, original in
+  `emailer-dashboard`), since Gmail removes SVG
 - Optional: only sends when something moved more than a threshold %
 - A `test-sources` diagnostic command that exercises every source
   independently, bypassing the normal "only call what's still missing"

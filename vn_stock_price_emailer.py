@@ -104,6 +104,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+import botchart
 import botkit
 
 # --- Config -------------------------------------------------------------
@@ -1004,6 +1005,92 @@ def sparkline_text(closes):
     return "".join(_SPARK_CHARS[min(7, int((c - lo) / span * 8))] for c in closes)
 
 
+# --- History chart -------------------------------------------------------------
+
+INDEX_HISTORY_FILE = "index_history.csv"  # date,index,close: one row per index and day
+INDEX_KEEP_DAYS = 400
+INDEX_CHART_DAYS = 90
+CHART_FILE = "email_chart.png"
+CHART_MOVERS = 3  # this many biggest risers and as many biggest fallers
+# No exchange lets a price move more than 15% in a day (HOSE 7%, HNX 10%,
+# UPCOM 15%). A bigger jump between two rows is a split, a dividend adjustment
+# or a source answering in adjusted prices, not a real move.
+CHART_MAX_STEP_PERCENT = 16
+
+
+def load_index_history():
+    """{index label: [(day, close), ...]} from INDEX_HISTORY_FILE."""
+    history = {}
+    if os.path.exists(INDEX_HISTORY_FILE):
+        with open(INDEX_HISTORY_FILE, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                history.setdefault(row.get("index"), []).append((row.get("date"), row.get("close")))
+    return {label: botchart.daily_last(points) for label, points in history.items() if label}
+
+
+def save_index_history(indices):
+    """Records this run's index values, one row per index and day (the last
+    run of the day wins), so the chart can show the market itself. Kept apart
+    from price_history.csv, which emailer-dashboard reads as a list of stocks."""
+    history = load_index_history()
+    now = now_vn()
+    for label, vals in indices.items():
+        history[label] = botchart.daily_last(history.get(label, []) + [(now, vals["close"])])
+    cutoff = (now - timedelta(days=INDEX_KEEP_DAYS)).date()
+    with open(INDEX_HISTORY_FILE, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["date", "index", "close"])
+        for label, points in history.items():
+            writer.writerows([day.isoformat(), label, value] for day, value in points if day >= cutoff)
+
+
+def history_chart(prices, indices):
+    """The market indices (once a few days are recorded) and the stocks that
+    rose and fell the most over the HISTORY_KEEP_DAYS days price_history.csv
+    covers. Returns botchart.email_chart()'s {"png", "html", "text"}."""
+    now = now_vn()
+    recorded = load_index_history()
+    index_panels = []
+    for _code, label in INDICES:
+        points = list(recorded.get(label, []))
+        if label in indices:
+            points.append((now, indices[label]["close"]))
+        index_panels.append(botchart.panel(label, points, decimals=2,
+                                           days=INDEX_CHART_DAYS, today=now))
+
+    closes = {ticker: [] for ticker in prices}
+    if os.path.exists(HISTORY_FILE):
+        with open(HISTORY_FILE, newline="") as f:
+            for row in csv.DictReader(f):
+                try:
+                    if row["ticker"] in closes:
+                        closes[row["ticker"]].append((row["timestamp"], float(row["close"])))
+                except (ValueError, KeyError, TypeError):
+                    continue
+    moves = []
+    for ticker, points in closes.items():
+        points = sorted(points) + [(now, prices[ticker]["close"])]
+        steps = [abs(b / a - 1) * 100 for (_, a), (_, b) in zip(points, points[1:]) if a]
+        if any(step > CHART_MAX_STEP_PERCENT for step in steps):
+            continue
+        # Rows are only added when a close changes, so a price holds until the next row.
+        panel = botchart.panel(ticker, points, unit="đ", days=HISTORY_KEEP_DAYS,
+                               today=now, step=True)
+        if panel and panel["pct"]:
+            moves.append(panel)
+    moves.sort(key=lambda p: p["pct"], reverse=True)
+    risers = [p for p in moves if p["pct"] > 0][:CHART_MOVERS]
+    fallers = [p for p in reversed(moves) if p["pct"] < 0][:CHART_MOVERS]
+    index_panels = botchart.enough(index_panels)
+    if index_panels:  # keep the picture short once the indices are in it
+        risers, fallers = risers[:2], fallers[:2]
+    movers = risers + fallers
+    return botchart.email_chart(
+        "stockchart", index_panels + movers,
+        note=f"{len(risers)} mã tăng và {len(fallers)} mã giảm nhiều nhất trong {HISTORY_KEEP_DAYS} ngày"
+             + (", sau các chỉ số thị trường." if index_panels else "."))
+
+
 # --- Gainers / losers ---------------------------------------------------------
 
 
@@ -1046,7 +1133,7 @@ def _pct_arrow_word(pct):
 # --- Formatting: plain text (fallback) --------------------------------------
 
 
-def format_email_body(prices, indices, used_source, previous_prices):
+def format_email_body(prices, indices, used_source, previous_prices, chart=None):
     lines = [f"Danh mục cổ phiếu Việt Nam - {format_vn_datetime(now_vn())} (Giờ Việt Nam)\n"]
 
     all_index_labels = [label for _code, label in INDICES]
@@ -1060,8 +1147,8 @@ def format_email_body(prices, indices, used_source, previous_prices):
                 lines.append(f"{label:<14}không có dữ liệu lần này")
                 continue
             pct = _pct_change(vals)
-            change_str = f"{_pct_arrow_word(pct)} {pct:+.2f}%" if pct is not None else ""
-            lines.append(f"{label:<14}{vals['close']:,.2f}{'':<6}{change_str}")
+            change_str = f"{_pct_arrow_word(pct)} {botchart.signed(pct, 2)}%" if pct is not None else ""
+            lines.append(f"{label:<14}{botchart.fmt(vals['close'], 2)}{'':<6}{change_str}")
         lines.append("")
 
     gainers, losers = top_movers(prices)
@@ -1069,10 +1156,13 @@ def format_email_body(prices, indices, used_source, previous_prices):
         lines.append("Biến động nổi bật")
         lines.append("-" * 42)
         if gainers:
-            lines.append("Tăng: " + ", ".join(f"{t} {p:+.2f}%" for t, p in gainers))
+            lines.append("Tăng: " + ", ".join(f"{t} {botchart.signed(p, 2)}%" for t, p in gainers))
         if losers:
-            lines.append("Giảm: " + ", ".join(f"{t} {p:+.2f}%" for t, p in losers))
+            lines.append("Giảm: " + ", ".join(f"{t} {botchart.signed(p, 2)}%" for t, p in losers))
         lines.append("")
+
+    if chart:
+        lines += ["Biểu đồ biến động", "-" * 42] + chart["text"] + [""]
 
     histories = load_all_ticker_histories()
     for exch, tickers in watchlist_by_exchange().items():
@@ -1085,11 +1175,11 @@ def format_email_body(prices, indices, used_source, previous_prices):
                 lines.append(f"{ticker:<8}không có dữ liệu lần này")
                 continue
             pct = _pct_change(vals)
-            change_str = f"{_pct_arrow_word(pct)} {pct:+.2f}%" if pct is not None else ""
+            change_str = f"{_pct_arrow_word(pct)} {botchart.signed(pct, 2)}%" if pct is not None else ""
             spark = sparkline_text(histories.get(ticker, []))
             lines.append(
-                f"{ticker:<8}{vals['close']:,.0f}{'':<12}{change_str:<14}"
-                f"{vals.get('volume', 0):,.0f}{'':<10}{spark:<14}{used_source.get(ticker, '?')}"
+                f"{ticker:<8}{botchart.fmt(vals['close'], 0)}{'':<12}{change_str:<14}"
+                f"{botchart.fmt(vals.get('volume', 0), 0)}{'':<10}{spark:<14}{used_source.get(ticker, '?')}"
             )
         lines.append("")
 
@@ -1099,7 +1189,7 @@ def format_email_body(prices, indices, used_source, previous_prices):
         lines.append("Xu hướng tuần (thay đổi 7 ngày)")
         lines.append("-" * 42)
         for ticker, pct in trend:
-            lines.append(f"{ticker:<8}{_pct_arrow_word(pct)} {pct:+.2f}% trong tuần qua")
+            lines.append(f"{ticker:<8}{_pct_arrow_word(pct)} {botchart.signed(pct, 2)}% trong tuần qua")
 
     sources_used = sorted(set(used_source.values()))
     lines.append("")
@@ -1144,10 +1234,10 @@ def _pct_style(pct):
 def _change_badge(pct):
     """A small colored pill showing arrow + signed percentage."""
     color, bg, arrow = _pct_style(pct)
-    text = f"{arrow} {pct:+.2f}%" if pct is not None else "\u2013"
+    text = f"{arrow} {botchart.signed(pct, 2)}%" if pct is not None else "\u2013"
     return (
         f'<span style="display:inline-block;padding:2px 8px;border-radius:999px;'
-        f'font-size:12px;font-weight:600;color:{color};background:{bg};">{text}</span>'
+        f'font-size:12px;font-weight:600;white-space:nowrap;color:{color};background:{bg};">{text}</span>'
     )
 
 
@@ -1160,7 +1250,7 @@ def _html_escape(s):
     )
 
 
-def format_email_html(prices, indices, used_source, previous_prices):
+def format_email_html(prices, indices, used_source, previous_prices, chart=None):
     """Builds the HTML email body.
 
     Layout: a stack of separate rounded-corner cards (header, market
@@ -1196,7 +1286,7 @@ def format_email_html(prices, indices, used_source, previous_prices):
     rather than leave dead "looks clickable but isn't" markup in place.
     """
     CARD_RADIUS = "8px"
-    CARD_PADDING = "16px 18px"
+    CARD_PADDING = "14px 12px"
     GAP = "12px"
 
     def _card(inner_html, bg="#ffffff", border=True, padding=CARD_PADDING):
@@ -1234,11 +1324,11 @@ def format_email_html(prices, indices, used_source, previous_prices):
                 continue
             pct = _pct_change(vals)
             color, _bg, arrow = _pct_style(pct)
-            change_text = f"{arrow} {pct:+.2f}%" if pct is not None else "\u2013"
+            change_text = f"{arrow} {botchart.signed(pct, 2)}%" if pct is not None else "\u2013"
             cells.append(f"""\
 <td width="33%" style="padding:14px 10px;text-align:center;border-right:1px solid {_BORDER};">
   <div style="font-size:12px;color:{_GRAY};">{_html_escape(label)}</div>
-  <div style="font-size:18px;font-weight:600;color:{_NAVY};margin-top:2px;">{vals['close']:,.2f}</div>
+  <div style="font-size:18px;font-weight:600;color:{_NAVY};margin-top:2px;">{botchart.fmt(vals['close'], 2)}</div>
   <div style="font-size:13px;font-weight:600;color:{color};margin-top:2px;">{change_text}</div>
 </td>""")
         if cells:
@@ -1257,7 +1347,7 @@ def format_email_html(prices, indices, used_source, previous_prices):
             return (
                 f'<span style="display:inline-block;margin:3px 6px 3px 0;padding:4px 10px;'
                 f'border-radius:999px;background:{bg};color:{color};font-size:13px;font-weight:600;">'
-                f"{_html_escape(ticker)} {arrow} {pct:+.2f}%</span>"
+                f"{_html_escape(ticker)} {arrow} {botchart.signed(pct, 2)}%</span>"
             )
 
         rows = []
@@ -1277,6 +1367,13 @@ def format_email_html(prices, indices, used_source, previous_prices):
         )
         cards.append(_card_row(_card(movers_inner)))
 
+    # --- History chart card ---
+    if chart:
+        cards.append(_card_row(_card(
+            f'<div style="font-size:15px;font-weight:600;color:{_NAVY};margin-bottom:10px;">Biểu đồ biến động</div>'
+            + chart["html"]
+        )))
+
     # --- One card per exchange ---
     histories = load_all_ticker_histories()
     for exch, tickers in watchlist_by_exchange().items():
@@ -1287,38 +1384,35 @@ def format_email_html(prices, indices, used_source, previous_prices):
             if not vals:
                 row_html.append(f"""\
 <tr style="background:{stripe};">
-  <td style="padding:8px 12px;font-weight:600;color:{_NAVY};border-top:1px solid {_BORDER};">{_html_escape(ticker)}</td>
-  <td colspan="5" style="padding:8px 12px;color:{_GRAY};font-size:13px;border-top:1px solid {_BORDER};">không có dữ liệu lần này</td>
+  <td style="padding:8px 6px;font-weight:600;color:{_NAVY};border-top:1px solid {_BORDER};">{_html_escape(ticker)}</td>
+  <td colspan="3" style="padding:8px 6px;color:{_GRAY};font-size:13px;border-top:1px solid {_BORDER};">không có dữ liệu lần này</td>
 </tr>""")
                 continue
             pct = _pct_change(vals)
-            source = used_source.get(ticker, "?")
+            volume = vals.get("volume") or 0  # 0: the source gave none
+            volume_html = (f'<div style="color:{_GRAY};font-size:12px;">{botchart.fmt(volume)} cp</div>' if volume else "")
             closes = histories.get(ticker, [])
             spark = sparkline_text(closes)
             if spark:
                 spark_color = _GREEN if closes[-1] >= closes[0] else _RED
-                spark_html = f'<span style="color:{spark_color};font-size:18px;font-weight:600;line-height:1;">{spark}</span>'
+                spark_html = f'<span style="color:{spark_color};font-size:14px;font-weight:600;line-height:1;">{spark}</span>'
             else:
                 spark_html = f'<span style="color:{_GRAY};font-size:18px;">\u2013</span>'
             row_html.append(f"""\
 <tr style="background:{stripe};">
-  <td style="padding:8px 12px;font-weight:600;color:{_NAVY};border-top:1px solid {_BORDER};">{_html_escape(ticker)}</td>
-  <td style="padding:8px 12px;text-align:right;font-variant-numeric:tabular-nums;color:{_NAVY};border-top:1px solid {_BORDER};">{vals['close']:,.0f}</td>
-  <td style="padding:8px 12px;text-align:center;border-top:1px solid {_BORDER};">{_change_badge(pct)}</td>
-  <td style="padding:8px 12px;text-align:right;color:{_GRAY};font-size:13px;font-variant-numeric:tabular-nums;border-top:1px solid {_BORDER};">{vals.get('volume', 0):,.0f}</td>
-  <td style="padding:8px 12px;text-align:right;color:{_GRAY};font-size:12px;border-top:1px solid {_BORDER};">{_html_escape(source)}</td>
-  <td style="padding:8px 12px;text-align:center;border-top:1px solid {_BORDER};">{spark_html}</td>
+  <td style="padding:8px 6px;font-weight:600;color:{_NAVY};border-top:1px solid {_BORDER};">{_html_escape(ticker)}</td>
+  <td style="padding:8px 6px;text-align:right;font-variant-numeric:tabular-nums;color:{_NAVY};border-top:1px solid {_BORDER};">{botchart.fmt(vals['close'], 0)}{volume_html}</td>
+  <td style="padding:8px 6px;text-align:center;border-top:1px solid {_BORDER};">{_change_badge(pct)}</td>
+  <td style="padding:8px 6px;text-align:center;border-top:1px solid {_BORDER};">{spark_html}</td>
 </tr>""")
 
         exchange_table = f"""\
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {_BORDER};border-radius:8px;overflow:hidden;font-size:14px;">
   <tr style="background:#F7F8FA;">
-    <th width="10%" align="left" style="padding:8px 12px;font-size:12px;font-weight:600;color:{_GRAY};">Mã CK</th>
-    <th width="17%" align="right" style="padding:8px 12px;font-size:12px;font-weight:600;color:{_GRAY};">Giá đóng cửa (VNĐ)</th>
-    <th width="15%" align="center" style="padding:8px 12px;font-size:12px;font-weight:600;color:{_GRAY};">Thay đổi</th>
-    <th width="15%" align="right" style="padding:8px 12px;font-size:12px;font-weight:600;color:{_GRAY};">Khối lượng</th>
-    <th width="13%" align="right" style="padding:8px 12px;font-size:12px;font-weight:600;color:{_GRAY};">Nguồn</th>
-    <th width="30%" align="center" style="padding:8px 12px;font-size:12px;font-weight:600;color:{_GRAY};">Xu hướng</th>
+    <th width="16%" align="left" style="padding:8px 6px;font-size:12px;font-weight:600;color:{_GRAY};">Mã CK</th>
+    <th width="30%" align="right" style="padding:8px 6px;font-size:12px;font-weight:600;color:{_GRAY};">Giá (đ), khối lượng</th>
+    <th width="26%" align="center" style="padding:8px 6px;font-size:12px;font-weight:600;color:{_GRAY};">Thay đổi</th>
+    <th width="28%" align="center" style="padding:8px 6px;font-size:12px;font-weight:600;color:{_GRAY};">Xu hướng</th>
   </tr>
   {''.join(row_html)}
 </table>"""
@@ -1339,7 +1433,7 @@ def format_email_html(prices, indices, used_source, previous_prices):
             trend_rows.append(
                 f'<div style="padding:4px 0;font-size:13px;">'
                 f'<span style="font-weight:700;color:{_NAVY};display:inline-block;width:56px;">{_html_escape(ticker)}</span>'
-                f'<span style="color:{color};font-weight:600;">{arrow} {pct:+.2f}% trong tuần qua</span></div>'
+                f'<span style="color:{color};font-weight:600;">{arrow} {botchart.signed(pct, 2)}% trong tuần qua</span></div>'
             )
         trend_inner = (
             f'<div style="font-size:15px;font-weight:600;color:{_NAVY};margin-bottom:10px;">Xu hướng tuần (thay đổi 7 ngày)</div>'
@@ -1367,9 +1461,9 @@ def format_email_html(prices, indices, used_source, previous_prices):
 <meta charset="utf-8">
 </head>
 <body style="margin:0;padding:0;background:#F4F5F7;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,sans-serif;color:#1D2129;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F5F7;padding:24px 0;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F5F7;padding:24px 12px;">
 <tr><td align="center">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0">
+<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:640px;margin:0 auto;text-align:left;">
 {''.join(cards)}
 {footer_html}
 </table>
@@ -1383,10 +1477,11 @@ def format_email_html(prices, indices, used_source, previous_prices):
 # --- Email --------------------------------------------------------------------
 
 
-def send_email(text_body, html_body=None):
+def send_email(text_body, html_body=None, chart_png=None):
     subject = f"Bảng giá cổ phiếu Việt Nam - {now_vn().strftime('%Y-%m-%d %H:%M')}"
     msg = botkit.build_email(subject, GMAIL_ADDRESS, STOCK_RECIPIENT, text_body, html_body or None,
-                             charset="utf-8")
+                             charset="utf-8",
+                             inline_images=[("stockchart", chart_png, "bieu-do.png")] if chart_png else ())
     botkit.send_email(msg, GMAIL_ADDRESS, GMAIL_APP_PASSWORD, [STOCK_RECIPIENT])
 
 
@@ -1404,6 +1499,10 @@ def report_status(level, message):
 
 
 def cmd_generate():
+    # A chart left by an earlier run must not go out with this run's email.
+    if os.path.exists(CHART_FILE):
+        os.remove(CHART_FILE)
+
     resolve_watchlist()
     print(f"Watchlist resolved: {len(WATCHLIST)} tickers")
 
@@ -1439,8 +1538,12 @@ def cmd_generate():
     if missing_indices:
         report_status("warning", f"Thiếu chỉ số: {', '.join(missing_indices)}.")
 
-    body = format_email_body(prices, indices, used_source, previous_prices)
-    html = format_email_html(prices, indices, used_source, previous_prices)
+    chart = history_chart(prices, indices)
+    if chart["png"]:
+        with open(CHART_FILE, "wb") as f:
+            f.write(chart["png"])
+    body = format_email_body(prices, indices, used_source, previous_prices, chart)
+    html = format_email_html(prices, indices, used_source, previous_prices, chart)
     with open(EMAIL_BODY_FILE, "w") as f:
         f.write(body)
     with open(EMAIL_HTML_FILE, "w") as f:
@@ -1449,6 +1552,7 @@ def cmd_generate():
     print(body)
     save_prices(prices)
     append_history(prices)
+    save_index_history(indices)
 
 
 def cmd_send():
@@ -1472,7 +1576,12 @@ def cmd_send():
         print("GMAIL_ADDRESS / GMAIL_APP_PASSWORD / STOCK_RECIPIENT not set, skipping send.")
         return
 
-    send_email(body, html)
+    chart_png = None
+    if html and "cid:stockchart" in html and os.path.exists(CHART_FILE):
+        with open(CHART_FILE, "rb") as f:
+            chart_png = f.read()
+
+    send_email(body, html, chart_png)
     print("Email sent.")
 
 
