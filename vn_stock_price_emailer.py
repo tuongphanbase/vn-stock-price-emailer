@@ -1138,10 +1138,13 @@ def save_index_history(indices):
             writer.writerows([day.isoformat(), label, value] for day, value in points if day >= cutoff)
 
 
-def history_chart(prices, indices):
-    """The market indices (once a few days are recorded) and the stocks that
-    rose and fell the most over the HISTORY_KEEP_DAYS days price_history.csv
-    covers. Returns botchart.email_chart()'s {"png", "html", "text"}."""
+CHART_PAGE_FILE = os.path.join("docs", "chart.json")  # the status page's "Những ngày qua"
+
+
+def history_panels(prices, indices):
+    """(panels, note): the market indices (once a few days are recorded) and
+    the stocks that rose and fell the most over the HISTORY_KEEP_DAYS days
+    price_history.csv covers."""
     now = now_vn()
     recorded = load_index_history()
     index_panels = []
@@ -1179,10 +1182,25 @@ def history_chart(prices, indices):
     if index_panels:  # keep the picture short once the indices are in it
         risers, fallers = risers[:2], fallers[:2]
     movers = risers + fallers
-    return botchart.email_chart(
-        "stockchart", index_panels + movers,
-        note=f"{len(risers)} mã tăng và {len(fallers)} mã giảm nhiều nhất trong {HISTORY_KEEP_DAYS} ngày"
-             + (", sau các chỉ số thị trường." if index_panels else "."))
+    note = (f"{len(risers)} mã tăng và {len(fallers)} mã giảm nhiều nhất trong {HISTORY_KEEP_DAYS} ngày"
+            + (", sau các chỉ số thị trường." if index_panels else "."))
+    return index_panels + movers, note
+
+
+def history_chart(prices, indices):
+    """history_panels() as botchart.email_chart()'s {"png", "html", "text"}."""
+    panels, note = history_panels(prices, indices)
+    return botchart.email_chart("stockchart", panels, note=note)
+
+
+def save_page_chart(prices, indices):
+    """The email's chart for the status page (docs/chart.json), on every run
+    with prices, email or not. Written only when it changes; never stops the run."""
+    try:
+        panels, note = history_panels(prices, indices)
+        botchart.save_page(CHART_PAGE_FILE, panels, note=note)
+    except Exception as e:  # noqa: BLE001
+        print(f"Could not update {CHART_PAGE_FILE}: {e}")
 
 
 # --- Gainers / losers ---------------------------------------------------------
@@ -1625,6 +1643,8 @@ def cmd_generate():
     missing_indices = [label for _code, label in INDICES if label not in indices]
     if missing_indices:
         report_status("warning", f"Thiếu chỉ số: {', '.join(missing_indices)}.")
+
+    save_page_chart(prices, indices)
 
     today = now_vn().strftime("%Y-%m-%d")
     index_moves = []
