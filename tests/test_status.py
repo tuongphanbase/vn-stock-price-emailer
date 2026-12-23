@@ -27,6 +27,9 @@ class StatusNotes(unittest.TestCase):
                         mock.patch.object(emailer, "WATCHLIST", ["AAA", "BBB", "CCC"]), \
                         mock.patch.object(emailer, "fetch_all_stock_prices", return_value=(prices, {})), \
                         mock.patch.object(emailer, "should_send", return_value=False), \
+                        mock.patch.object(emailer, "fetch_all_indices", return_value={}), \
+                        mock.patch.object(emailer, "append_history"), \
+                        mock.patch.object(emailer, "save_index_history"), \
                         contextlib.redirect_stdout(out):
                     emailer.cmd_generate()
                 with open(emailer.EMAIL_BODY_FILE) as f:

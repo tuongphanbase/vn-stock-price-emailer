@@ -34,6 +34,9 @@ jobs:
           WATCHLIST: ${{ vars.WATCHLIST }}
           TOP_N_STOCKS: ${{ vars.TOP_N_STOCKS }}
           ALERT_THRESHOLD_PERCENT: ${{ vars.ALERT_THRESHOLD_PERCENT }}
+          # The morning summary email (emailer-dashboard) carries the prices; this bot
+          # only emails when VN-Index, HNX or UPCOM moved 2% or more on the day.
+          INDEX_ALERT_PERCENT: ${{ vars.INDEX_ALERT_PERCENT || '2' }}
           DEBUG_EMPTY_RESPONSES: ${{ vars.DEBUG_EMPTY_RESPONSES }}
         run: python vn_stock_price_emailer.py generate
 
@@ -53,7 +56,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          for f in last_prices.json price_history.csv index_history.csv msn_id_cache.json watchlist_cache.json; do
+          for f in last_prices.json price_history.csv index_history.csv msn_id_cache.json watchlist_cache.json index_alerts.json; do
             [ -f "$f" ] && git add "$f"
           done
           git diff --cached --quiet || git commit -m "Update price state [skip ci]"

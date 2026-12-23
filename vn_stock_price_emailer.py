@@ -407,6 +407,13 @@ HISTORY_FILE = "price_history.csv"
 
 ALERT_THRESHOLD_PERCENT = _env("ALERT_THRESHOLD_PERCENT")
 ALERT_THRESHOLD_PERCENT = float(ALERT_THRESHOLD_PERCENT) if ALERT_THRESHOLD_PERCENT else None
+# INDEX_ALERT_PERCENT: the morning summary email (emailer-dashboard) carries the
+# prices, so this bot only emails when VN-Index, HNX-Index or UPCOM-Index moved
+# at least this many % on the day, once per index and day. Unset: the old rule
+# (ALERT_THRESHOLD_PERCENT on single tickers, or every run).
+INDEX_ALERT_PERCENT = _env("INDEX_ALERT_PERCENT")
+INDEX_ALERT_PERCENT = float(INDEX_ALERT_PERCENT) if INDEX_ALERT_PERCENT else None
+INDEX_ALERTS_FILE = "index_alerts.json"  # {"date": "YYYY-MM-DD", "sent": [index labels]}
 
 GMAIL_ADDRESS = _env("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = _env("GMAIL_APP_PASSWORD")
@@ -910,6 +917,42 @@ def should_send(prices, previous_prices):
             if pct >= ALERT_THRESHOLD_PERCENT:
                 return True
     return False
+
+
+def index_day_moves(indices, threshold_pct):
+    """[(label, pct)] for the indices whose move on the day (close vs the
+    previous close) is at least threshold_pct %, largest first."""
+    moves = []
+    for label, vals in indices.items():
+        close, prev = vals.get("close"), vals.get("prev_close")
+        if close is not None and prev:
+            pct = (close - prev) / prev * 100
+            if abs(pct) >= threshold_pct:
+                moves.append((label, pct))
+    return sorted(moves, key=lambda m: -abs(m[1]))
+
+
+def new_index_moves(moves, today, path=INDEX_ALERTS_FILE):
+    """The moves not emailed yet today."""
+    try:
+        with open(path) as f:
+            sent = json.load(f)
+    except (OSError, ValueError):
+        sent = {}
+    already = set(sent.get("sent", [])) if sent.get("date") == today else set()
+    return [m for m in moves if m[0] not in already]
+
+
+def record_index_moves(moves, today, path=INDEX_ALERTS_FILE):
+    try:
+        with open(path) as f:
+            sent = json.load(f)
+    except (OSError, ValueError):
+        sent = {}
+    labels = set(sent.get("sent", [])) if sent.get("date") == today else set()
+    labels.update(label for label, _ in moves)
+    with open(path, "w") as f:
+        json.dump({"date": today, "sent": sorted(labels)}, f)
 
 
 # --- Historical tracking + weekly trend -------------------------------------
@@ -1574,12 +1617,6 @@ def cmd_generate():
 
     previous_prices = load_previous_prices()
 
-    if not should_send(prices, previous_prices):
-        print("No significant change, skipping email.")
-        open(EMAIL_BODY_FILE, "w").close()
-        open(EMAIL_HTML_FILE, "w").close()
-        return
-
     try:
         indices = fetch_all_indices()
     except Exception as e:
@@ -1588,6 +1625,29 @@ def cmd_generate():
     missing_indices = [label for _code, label in INDICES if label not in indices]
     if missing_indices:
         report_status("warning", f"Thiếu chỉ số: {', '.join(missing_indices)}.")
+
+    today = now_vn().strftime("%Y-%m-%d")
+    index_moves = []
+    if INDEX_ALERT_PERCENT is not None:
+        index_moves = new_index_moves(index_day_moves(indices, INDEX_ALERT_PERCENT), today)
+        send = bool(index_moves)
+        why_not = f"no index moved {INDEX_ALERT_PERCENT:g}% or more today (or it was already emailed)"
+    else:
+        send = should_send(prices, previous_prices)
+        why_not = "no significant change"
+    if not send:
+        print(f"Not sending: {why_not}. The morning summary email carries today's prices.")
+        open(EMAIL_BODY_FILE, "w").close()
+        open(EMAIL_HTML_FILE, "w").close()
+        # The morning summary and the dashboard charts read these files, so they
+        # keep every run's prices even when no email goes out.
+        append_history(prices)
+        save_index_history(indices)
+        if INDEX_ALERT_PERCENT is not None:
+            save_prices(prices)
+        return
+    for label, pct in index_moves:
+        print(f"  big move: {label} {pct:+.2f}% today")
 
     chart = history_chart(prices, indices)
     if chart["png"]:
@@ -1604,6 +1664,8 @@ def cmd_generate():
     save_prices(prices)
     append_history(prices)
     save_index_history(indices)
+    if index_moves:
+        record_index_moves(index_moves, today)
 
 
 def cmd_send():
