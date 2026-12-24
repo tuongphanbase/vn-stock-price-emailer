@@ -69,19 +69,19 @@
   {
    "title": "UPCOM-Index",
    "detail": "",
-   "value": "120,21",
-   "change": "▲ +0,7%",
+   "value": "120,36",
+   "change": "▲ +0,8%",
    "tone": "good",
    "since": "so với 22/12",
    "low": "119,39",
-   "high": "120,21",
+   "high": "120,36",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "UPCOM-Index: 120,21, ▲ +0,7% so với 22/12 (thấp nhất 119,39, cao nhất 120,21)",
+   "summary": "UPCOM-Index: 120,36, ▲ +0,8% so với 22/12 (thấp nhất 119,39, cao nhất 120,36)",
    "step": false,
    "scale": [
-    116.79475,
-    122.80525
+    116.866,
+    122.884
    ],
    "points": [
     [
@@ -94,7 +94,7 @@
     ],
     [
      "2026-12-24",
-     120.21
+     120.36
     ]
    ]
   },
