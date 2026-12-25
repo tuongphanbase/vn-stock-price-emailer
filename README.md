@@ -1,5 +1,7 @@
 # vn-stock-price-emailer
 
+Live page: https://tuongphanbase.github.io/vn-stock-price-emailer/
+
 Emails a summary of Vietnam's top stocks by market cap (HOSE/HNX/UPCOM)
 plus VN-Index / HNX-Index / UPCOM-Index, in Vietnamese, as a styled HTML
 email. Same shape as its siblings
