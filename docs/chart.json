@@ -5,19 +5,19 @@
   {
    "title": "VN-Index",
    "detail": "",
-   "value": "1.556,94",
-   "change": "▼ -3,9%",
+   "value": "1.571,66",
+   "change": "▼ -3,0%",
    "tone": "bad",
    "since": "so với 22/12",
-   "low": "1.556,94",
+   "low": "1.570,43",
    "high": "1.619,59",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "VN-Index: 1.556,94, ▼ -3,9% so với 22/12 (thấp nhất 1.556,94, cao nhất 1.619,59)",
+   "summary": "VN-Index: 1.571,66, ▼ -3,0% so với 22/12 (thấp nhất 1.570,43, cao nhất 1.619,59)",
    "step": false,
    "scale": [
-    1547.77525,
-    1628.7547499999998
+    1554.52025,
+    1635.49975
    ],
    "points": [
     [
@@ -50,7 +50,7 @@
     ],
     [
      "2026-12-29",
-     1556.94
+     1571.66
     ]
    ]
   },
@@ -109,15 +109,15 @@
   {
    "title": "UPCOM-Index",
    "detail": "",
-   "value": "119,63",
-   "change": "▲ +0,2%",
+   "value": "119,45",
+   "change": "▲ +0,1%",
    "tone": "good",
    "since": "so với 22/12",
    "low": "119,39",
    "high": "120,21",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "UPCOM-Index: 119,63, ▲ +0,2% so với 22/12 (thấp nhất 119,39, cao nhất 120,21)",
+   "summary": "UPCOM-Index: 119,45, ▲ +0,1% so với 22/12 (thấp nhất 119,39, cao nhất 120,21)",
    "step": false,
    "scale": [
     116.79475,
@@ -154,26 +154,26 @@
     ],
     [
      "2026-12-29",
-     119.63
+     119.45
     ]
    ]
   },
   {
    "title": "KLB",
    "detail": "",
-   "value": "27.450 đ",
-   "change": "▲ +111,2%",
+   "value": "28.250 đ",
+   "change": "▲ +117,3%",
    "tone": "good",
    "since": "so với 30/11",
    "low": "13.000 đ",
-   "high": "27.850 đ",
+   "high": "28.250 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "KLB: 27.450 đ, ▲ +111,2% so với 30/11 (thấp nhất 13.000 đ, cao nhất 27.850 đ)",
+   "summary": "KLB: 28.250 đ, ▲ +117,3% so với 30/11 (thấp nhất 13.000 đ, cao nhất 28.250 đ)",
    "step": true,
    "scale": [
     13000.0,
-    27850.0
+    28250.0
    ],
    "points": [
     [
@@ -258,7 +258,7 @@
     ],
     [
      "2026-12-29",
-     27450.0
+     28250.0
     ]
    ]
   },
@@ -361,18 +361,18 @@
   {
    "title": "HNG",
    "detail": "",
-   "value": "3.400 đ",
-   "change": "▼ -38,2%",
+   "value": "2.900 đ",
+   "change": "▼ -47,3%",
    "tone": "bad",
    "since": "so với 01/12",
-   "low": "3.400 đ",
+   "low": "2.900 đ",
    "high": "5.500 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "HNG: 3.400 đ, ▼ -38,2% so với 01/12 (thấp nhất 3.400 đ, cao nhất 5.500 đ)",
+   "summary": "HNG: 2.900 đ, ▼ -47,3% so với 01/12 (thấp nhất 2.900 đ, cao nhất 5.500 đ)",
    "step": true,
    "scale": [
-    3400.0,
+    2900.0,
     5500.0
    ],
    "points": [
@@ -434,25 +434,25 @@
     ],
     [
      "2026-12-29",
-     3400.0
+     2900.0
     ]
    ]
   },
   {
    "title": "IMP",
    "detail": "",
-   "value": "22.700 đ",
-   "change": "▼ -29,1%",
+   "value": "21.350 đ",
+   "change": "▼ -33,3%",
    "tone": "bad",
    "since": "so với 30/11",
-   "low": "22.700 đ",
+   "low": "21.350 đ",
    "high": "32.000 đ",
    "low_word": "thấp nhất",
    "high_word": "cao nhất",
-   "summary": "IMP: 22.700 đ, ▼ -29,1% so với 30/11 (thấp nhất 22.700 đ, cao nhất 32.000 đ)",
+   "summary": "IMP: 21.350 đ, ▼ -33,3% so với 30/11 (thấp nhất 21.350 đ, cao nhất 32.000 đ)",
    "step": true,
    "scale": [
-    22700.0,
+    21350.0,
     32000.0
    ],
    "points": [
@@ -542,7 +542,7 @@
     ],
     [
      "2026-12-29",
-     22700.0
+     21350.0
     ]
    ]
   }
